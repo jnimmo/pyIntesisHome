@@ -1133,10 +1133,10 @@ async def test_acknowledged_set_does_not_touch_the_portal(cloud_controller):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("use_tcp", [True, False])
+@pytest.mark.parametrize("command_transport", ["auto", "portal"])
 async def test_use_socket_false_does_not_use_the_portal_fallback(
     mock_aioresponse,  # noqa: F811
-    use_tcp,
+    command_transport,
 ):
     """use_socket=False means read-only, and the portal must not undo that.
 
@@ -1147,7 +1147,11 @@ async def test_use_socket_false_does_not_use_the_portal_fallback(
     _mock_working_portal(mock_aioresponse)
     async with aiohttp.ClientSession() as session:
         controller = IntesisHome(
-            MOCK_USER, MOCK_PASS, websession=session, use_socket=False, use_tcp=use_tcp
+            MOCK_USER,
+            MOCK_PASS,
+            websession=session,
+            use_socket=False,
+            command_transport=command_transport,
         )
         await controller.connect()
 
@@ -1164,7 +1168,7 @@ async def test_https_only_commands_refresh_state_without_tcp(mock_aioresponse): 
     _mock_working_portal(mock_aioresponse)
     async with aiohttp.ClientSession() as session:
         controller = IntesisHome(
-            MOCK_USER, MOCK_PASS, websession=session, use_tcp=False
+            MOCK_USER, MOCK_PASS, websession=session, command_transport="portal"
         )
         try:
             with patch("asyncio.open_connection") as open_connection:
@@ -1191,7 +1195,7 @@ async def test_https_only_failure_does_not_attempt_tcp(mock_aioresponse):  # noq
     mock_aioresponse.get(f"{PORTAL_URL[DEVICE_INTESISHOME]}/login", body="maintenance")
     async with aiohttp.ClientSession() as session:
         controller = IntesisHome(
-            MOCK_USER, MOCK_PASS, websession=session, use_tcp=False
+            MOCK_USER, MOCK_PASS, websession=session, command_transport="portal"
         )
         try:
             with patch("asyncio.open_connection") as open_connection:
@@ -1236,7 +1240,7 @@ async def test_portal_reuses_connections_only_within_idle_timeout(
     with patch.dict(PORTAL_URL, {DEVICE_INTESISHOME: base}):
         async with aiohttp.ClientSession() as session:
             controller = IntesisHome(
-                MOCK_USER, MOCK_PASS, websession=session, use_tcp=False
+                MOCK_USER, MOCK_PASS, websession=session, command_transport="portal"
             )
             try:
                 assert await controller.set_temperature(MOCK_DEVICE_ID, 22) is True
@@ -1389,3 +1393,10 @@ async def test_error_classification_reads_the_code_not_the_message(cloud_control
             await cloud_controller.poll_status()
 
     assert cloud_controller.authentication_failed is False
+
+
+@pytest.mark.asyncio
+async def test_unknown_command_transport_is_rejected():
+    """A typo'd command_transport must fail loudly, not silently pick a path."""
+    with pytest.raises(ValueError, match="command_transport"):
+        IntesisHome(MOCK_USER, MOCK_PASS, command_transport="tcp")

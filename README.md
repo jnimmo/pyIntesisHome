@@ -30,7 +30,7 @@ climate:
 - Instantiate the IntesisHome controller device with username and password for the accloud.intesis.com website.
 - `connect()` authenticates, loads state over HTTPS, and starts a poller. It does **not** open a socket, so start-up doesn't depend on a high port being reachable.
 - State comes from polling the same HTTPS endpoint the mobile app uses, every `poll_interval` seconds.
-- Commands try TCP first, then fall back to the HTTPS web portal. Set `use_tcp=False` to send commands directly over HTTPS without attempting the command socket.
+- Commands try the command socket first, then fall back to the HTTPS web portal. Set `command_transport="portal"` to send commands directly over HTTPS without attempting the command socket.
 - While that socket is open it also **pushes status**, and polling stands down — so for the duration it is the source of state, not merely a bonus.
 - Callbacks to be notified of state updates can be added with the add_update_callback() method.
 - Use the `is_available` property to decide whether the device is usable — see below.
@@ -63,7 +63,7 @@ controller = IntesisHome(
     "username",
     "password",
     use_socket=True,  # default. False = never open a socket (read-only)
-    use_tcp=False,  # HTTPS-only commands; omit to retain TCP-first behavior
+    command_transport="portal",  # HTTPS-only commands; default "auto" tries the socket first
     poll_interval=120,  # seconds between HTTPS state polls
 )
 ```
@@ -73,10 +73,10 @@ third-party API; pass `0` or `None` to disable polling entirely.
 
 #### HTTPS-only commands
 
-`use_tcp=False` skips TCP connection attempts while retaining HTTPS state
+`command_transport="portal"` skips command socket attempts while retaining HTTPS state
 polling and commands through `accloud.intesis.com/device/setVal`. The portal
 is currently supported only for `device_type="IntesisHome"`; other brands
-return `False` for commands without a working TCP connection.
+return `False` for commands without a working command socket.
 
 The portal login is cached and consecutive commands reuse the connection.
 Connections idle for three seconds are retired before the portal closes them.
@@ -87,7 +87,7 @@ does not prove that the physical device has applied the setting; polls confirm
 the resulting state. Failed commands return `False`.
 
 `use_socket=False` retains its existing read-only meaning regardless of
-`use_tcp`. These are library arguments; the HA integration must expose them
+`command_transport`. These are library arguments; the HA integration must expose them
 before they can be used in HA configuration.
 
 ### Library basic example

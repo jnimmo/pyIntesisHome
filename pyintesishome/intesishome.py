@@ -18,6 +18,9 @@ from .const import (
     API_UA_SCALE,
     API_URL,
     API_VER,
+    COMMAND_TRANSPORT_AUTO,
+    COMMAND_TRANSPORT_PORTAL,
+    COMMAND_TRANSPORTS,
     DEVICE_INTESISHOME,
     INTESIS_CMD_STATUS,
     POLL_INTERVAL_MIN,
@@ -77,12 +80,13 @@ class IntesisHome(IntesisBase):
         device_type=DEVICE_INTESISHOME,
         *,
         use_socket: bool = True,
-        use_tcp: bool = True,
+        command_transport: str = COMMAND_TRANSPORT_AUTO,
         poll_interval: int = 120,
     ):
         """Construct a cloud controller.
 
-        Commands open the socket unless use_tcp=False selects HTTPS only.
+        Commands open the socket unless command_transport="portal"
+        selects the HTTPS web portal only.
         While it is open it is also the state source, and polling stands
         down for the duration.
         Outside that window state comes from polling the HTTP endpoint.
@@ -104,8 +108,11 @@ class IntesisHome(IntesisBase):
         :param use_socket: allow the socket to be opened for commands at
             all. False makes the controller read-only - it disables the
             web portal command fallback too, so nothing sends commands.
-        :param use_tcp: False sends commands directly through the HTTPS
-            portal (IntesisHome only). use_socket=False remains read-only.
+        :param command_transport: how commands are sent. "auto" (the
+            default) tries the socket first and falls back to the HTTPS
+            web portal; "portal" sends them straight through the portal
+            without attempting the socket (IntesisHome only).
+            use_socket=False stays read-only whatever this is set to.
         :param poll_interval: seconds between HTTP state polls. Clamped
             to a 60s floor to stay a good citizen of a third-party cloud
             API. Pass 0 or None to disable polling, which leaves state
@@ -133,7 +140,12 @@ class IntesisHome(IntesisBase):
         self._auth_token = None
         self._controller_id = username
         self._use_socket = use_socket
-        self._use_tcp = use_tcp
+        if command_transport not in COMMAND_TRANSPORTS:
+            raise ValueError(
+                f"command_transport must be one of {sorted(COMMAND_TRANSPORTS)}, "
+                f"got {command_transport!r}"
+            )
+        self._command_transport = command_transport
         self._stopping = False
         if poll_interval and poll_interval < POLL_INTERVAL_MIN:
             _LOGGER.debug(
@@ -376,8 +388,8 @@ class IntesisHome(IntesisBase):
         Returns True if a usable socket exists afterwards. Called only
         from the command path - nothing else should be opening one.
         """
-        if not self._use_socket or not self._use_tcp:
-            _LOGGER.debug("TCP commands disabled for %s", self._device_type)
+        if not self._use_socket or self._command_transport == COMMAND_TRANSPORT_PORTAL:
+            _LOGGER.debug("Socket commands disabled for %s", self._device_type)
             return False
         if self._connected:
             return True

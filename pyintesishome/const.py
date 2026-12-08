@@ -416,6 +416,12 @@ SOCKET_CONNECT_TIMEOUT = 5
 # comparable rate, so this is deliberately conservative.
 POLL_INTERVAL_MIN = 60
 
+# How IntesisHome cloud commands are sent. "auto" tries the command socket
+# first and falls back to the HTTPS web portal; "portal" skips the socket.
+COMMAND_TRANSPORT_AUTO = "auto"
+COMMAND_TRANSPORT_PORTAL = "portal"
+COMMAND_TRANSPORTS = frozenset({COMMAND_TRANSPORT_AUTO, COMMAND_TRANSPORT_PORTAL})
+
 # Version string sent with every cloud HTTP request, and also embedded in the
 # User-Agent header (see API_APP_NAME below). The official apps send their own
 # versionName here, and the login response carries `forceUpdate` and
