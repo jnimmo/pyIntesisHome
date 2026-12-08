@@ -27,7 +27,9 @@ _LOGGER = logging.getLogger("pyintesishome")
 class IntesisHomeLocal(IntesisBase):
     """pyintesishome local class."""
 
-    def __init__(self, host, username, password, loop=None, websession=None, scan_interval=30) -> None:
+    def __init__(
+        self, host, username, password, loop=None, websession=None, scan_interval=30
+    ) -> None:
         """Constructor"""
         device_type = DEVICE_INTESISHOME_LOCAL
         self._session_id: str = ""
