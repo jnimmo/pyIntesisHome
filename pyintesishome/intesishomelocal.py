@@ -27,16 +27,16 @@ _LOGGER = logging.getLogger("pyintesishome")
 class IntesisHomeLocal(IntesisBase):
     """pyintesishome local class."""
 
-    def __init__(self, host, username, password, loop=None, websession=None) -> None:
+    def __init__(self, host, username, password, loop=None, websession=None, scan_interval=30) -> None:
         """Constructor"""
         device_type = DEVICE_INTESISHOME_LOCAL
         self._session_id: str = ""
         self._datapoints: dict = {}
-        self._scan_interval = 6
+        self._scan_interval = scan_interval
         # Ceiling on the backed-off poll interval while the device is
         # failing. These units are not powerful, and polling a struggling
         # one every _scan_interval can make matters worse.
-        self._max_scan_interval = 30
+        self._max_scan_interval = max(60, scan_interval * 2)
         # Seconds without a successful poll before the device is reported
         # as disconnected. Deliberately expressed as elapsed time rather
         # than a failure count: a failed request can occupy anywhere from
@@ -71,7 +71,11 @@ class IntesisHomeLocal(IntesisBase):
         response = await self._request(LOCAL_CMD_GET_DP_VALUE, uid="all")
 
         if response and "dpval" in response:
-            self._values = {dpval["uid"]: dpval["value"] for dpval in response["dpval"]}
+            self._values = {
+                dpval["uid"]: dpval["value"]
+                for dpval in response["dpval"]
+                if dpval.get("status", 0) == 0
+            }
             return self._values
         return {}
 
@@ -306,9 +310,12 @@ class IntesisHomeLocal(IntesisBase):
         response = await self._request(
             LOCAL_CMD_GET_DP_VALUE, uid=COMMAND_MAP[name]["uid"]
         )
-        if response is None:
+        if response is None or not response.get("dpval"):
             return None
-        return response["dpval"]["value"]
+        dpval = response["dpval"]
+        if dpval.get("status", 0) != 0:
+            return None
+        return dpval["value"]
 
     async def _set_value(self, device_id, uid, value):
         result = await self._request(
